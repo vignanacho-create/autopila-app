@@ -449,6 +449,7 @@ async function loadQuestions() {
     }
     else if (t === "emparejar") form = `<button data-a='{"accept":true}'>Sí</button> <button class="sec" data-a='{"accept":false}'>No</button>`;
     else if (t === "remitente") form = `<button data-a='{"accept":true}'>Sí, es proveedor</button> <button class="sec" data-a='{"accept":false}'>No (no leer nunca)</button>`;
+    else if (t === "local_documento") form = `<button data-a="local_kraken">Kraken</button> <button class="sec" data-a="local_local2">Local nº2 (apartar)</button>`;
     else if (t === "direccion_proveedor") form = `<button data-a='{"accept":true}'>Sí, añádela</button> <button class="sec" data-a='{"accept":false}'>No</button>`;
     else if (t === "aviso_sin_adjunto") form = `<button data-a='{"accept":true}'>Visto</button>`;
     else if (t === "unidad_articulo") form = `<select data-unit><option value="pieza">Por pieza</option><option value="kg">Por kilo</option><option value="l">Por litro</option><option value="caja">Por caja</option></select>
@@ -469,7 +470,7 @@ async function loadQuestions() {
         <button data-a="form">Guardar</button>`;
     // «Unir factura» no se puede saltar: saltarla dejaría la compra contada dos veces
     // Tampoco «remitente» ni «proveedor nuevo»: hasta contestar, no se lee o no se cuenta
-    const skip = ["unir_factura", "remitente", "proveedor_nuevo", "aviso_sin_adjunto", "antes_arranque", "unidad_articulo", "aviso_precio"].includes(t) ? "" : `<button class="sec" data-a='{"discard":true}'>No lo sé / saltar</button>`;
+    const skip = ["unir_factura", "remitente", "proveedor_nuevo", "aviso_sin_adjunto", "antes_arranque", "unidad_articulo", "aviso_precio", "local_documento"].includes(t) ? "" : `<button class="sec" data-a='{"discard":true}'>No lo sé / saltar</button>`;
     return `<div class="card" data-q="${id}" style="margin:10px 0"><p>${esc(q.question)}</p>${form}
       ${skip}<div class="ans"></div></div>`;
   }).join("");
@@ -644,6 +645,14 @@ $("q-list").addEventListener("click", async (e) => {
     if (r.error) { b.disabled = false; return show(box.querySelector(".ans"), "bad", esc(r.error.message)); }
     if (b.dataset.a === "unidad") return loadQuestions();  // puede haber salido un aviso de precio
     box.remove(); return;
+  } else if (b.dataset.a === "local_kraken" || b.dataset.a === "local_local2") {
+    // ¿De qué local es? (ficha centro-por-buzón): Kraken lo cuenta; Local nº2 lo deja apartado
+    b.disabled = true;
+    const r = await sb.rpc("answer_local_question", { p_question: box.dataset.q, p_local: b.dataset.a === "local_kraken" ? "kraken" : "local2" });
+    if (r.error) { b.disabled = false; return show(box.querySelector(".ans"), "bad", esc(r.error.message)); }
+    box.remove();
+    if (b.dataset.a === "local_kraken") await runReconcile();  // vuelve a contar: se cuadra de nuevo
+    return;
   } else if (b.dataset.a === "antes_si" || b.dataset.a === "antes_no") {
     // Fecha de arranque: respuesta propia (no crea regla)
     b.disabled = true;
